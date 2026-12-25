@@ -1,5 +1,5 @@
 /* Salinan luar talian untuk fail app sahaja. Data keluarga tak pernah disimpan di sini. VERSION ditukar oleh build.py. */
-const VERSION='dash-0bb1c816',LIB='dash-lib-13.5.1',SDK=['app','auth','firestore'].map(m=>'https://www.gstatic.com/firebasejs/13.5.1/firebase-'+m+'.js');
+const VERSION='dash-74a729f3',LIB='dash-lib-13.5.1',SDK=['app','auth','firestore'].map(m=>'https://www.gstatic.com/firebasejs/13.5.1/firebase-'+m+'.js');
 const FILES=['./','index.html','hafazan.html','nilam.html','cloud.js','config.js','jspdf.umd.min.js','manifest.webmanifest','icon-180.png','icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(Promise.all([caches.open(VERSION).then(c=>c.addAll(FILES)),caches.open(LIB).then(c=>c.addAll(SDK))]).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('dash-')&&x!==VERSION&&x!==LIB).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));

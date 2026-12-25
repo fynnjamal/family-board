@@ -10,7 +10,8 @@ const style=el('style',{text:`#cl{position:fixed;inset:0;z-index:50;background:#
 #cl form{background:#fff;border-radius:30px;padding:26px;width:min(400px,100%);display:flex;flex-direction:column;gap:14px;box-shadow:0 4px 0 rgba(36,38,77,.06),0 12px 28px rgba(36,38,77,.08)}
 #cl h2{font:800 28px/1.1 "Baloo 2",sans-serif;margin:0;text-align:center}#cl p{margin:0;color:#55587A;text-align:center}#cl label{display:flex;flex-direction:column;gap:6px;color:#55587A;font-size:14px;font-weight:800}
 #cl input{font:inherit;font-size:16px;color:#24264D;border:2px solid #EDE2D0;background:#FFF7EC;border-radius:14px;padding:12px;min-height:48px;width:100%;box-sizing:border-box}
-#cl button{font:inherit;font-weight:800;min-height:50px;border-radius:16px;border:2px solid #9C82E8;background:#D5C5FF;color:#3D2494;cursor:pointer}#cl button:disabled{opacity:.6}#cl .e{color:#AA4019;min-height:1.4em;text-align:center}
+#cl .k{flex-direction:row;align-items:center;justify-content:center;gap:10px;min-height:44px;font-size:16px;color:#24264D;cursor:pointer}#cl .k input{width:24px;height:24px;min-height:0;margin:0;padding:0;flex:none;accent-color:#7A5AD6;cursor:pointer}
+#cl button{font:inherit;font-weight:800;min-height:50px;border-radius:16px;border:2px solid #9C82E8;background:#D5C5FF;color:#3D2494;cursor:pointer}#cl button:disabled{opacity:.6}#cl .e{color:#AA4019;text-align:center}#cl .e:empty{display:none}
 #clbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:60;background:#AA4019;color:#fff;font:800 15px/1.35 Nunito,system-ui,sans-serif;border-radius:16px;padding:12px 18px;max-width:calc(100vw - 32px);box-sizing:border-box}`});
 document.head.append(style);
 let bt=0;function bar(t){let b=document.getElementById('clbar');if(!b){b=el('div',{id:'clbar',role:'status'});document.body.append(b);}b.textContent=t;b.hidden=false;clearTimeout(bt);bt=setTimeout(()=>{b.hidden=true;},7000);}
@@ -20,10 +21,14 @@ function notice(t,s){cover(el('form',{on:['submit',e=>e.preventDefault()]},el('h
 const ERR={'auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'Wrong email or password.','auth/invalid-email':'Check the email address.','auth/too-many-requests':'Too many tries. Wait a few minutes.','auth/network-request-failed':'No internet. Connect once to log in.'};
 function loginForm(){
   const em=el('input',{type:'email',autocomplete:'username',required:'',autocapitalize:'none'}),pw=el('input',{type:'password',autocomplete:'current-password',required:''});
+  const keep=el('input',{type:'checkbox',checked:''});
   const err=el('div',{class:'e',role:'alert'}),go=el('button',{type:'submit',text:'Log In'});
   cover(el('form',{on:['submit',async e=>{e.preventDefault();err.textContent='';go.disabled=true;
-    try{await U.signInWithEmailAndPassword(auth,em.value.trim(),pw.value);}catch(x){err.textContent=ERR[x&&x.code]||"Couldn't log in. Check config.js and the Firebase setup.";}
-    pw.value='';go.disabled=false;}]},el('h2',{text:'Parent Log In'}),el('p',{text:'Only needed once on each device.'}),el('label',{},'Email',em),el('label',{},'Password',pw),err,go));
+    try{await U.setPersistence(auth,keep.checked?U.indexedDBLocalPersistence:U.browserSessionPersistence);
+      await U.signInWithEmailAndPassword(auth,em.value.trim(),pw.value);
+      /* minta browser jangan buang simpanan app ini bila ruang sempit */
+      if(keep.checked&&navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}catch(x){err.textContent=ERR[x&&x.code]||"Couldn't log in. Check config.js and the Firebase setup.";}
+    pw.value='';go.disabled=false;}]},el('h2',{text:'Parent Log In'}),el('label',{},'Email',em),el('label',{},'Password',pw),el('label',{class:'k'},keep,'Always Logged In'),err,go));
 }
 /* ---------- bentuk sama macam db asal page ---------- */
 /* Tulisan terus masuk cache peranti, jadi jangan tunggu server bila luar talian. Penolakan lewat tetap diberitahu. */
@@ -74,7 +79,7 @@ const ready=(async()=>{
   if(!cfg||!cfg.apiKey||/PASTE/.test(cfg.apiKey)){notice('Almost Ready','Fill in config.js with the Firebase settings first.');return null;}
   let A;try{[A,U,F]=await Promise.all(['app','auth','firestore'].map(m=>import(SDK+'firebase-'+m+'.js')));}catch(e){notice('No Internet','Connect to the internet and open this page again.');return null;}
   const app=A.initializeApp(cfg);
-  auth=U.initializeAuth(app,{persistence:[U.indexedDBLocalPersistence,U.browserLocalPersistence]});
+  auth=U.initializeAuth(app,{persistence:[U.indexedDBLocalPersistence,U.browserLocalPersistence,U.browserSessionPersistence]});
   store=F.initializeFirestore(app,{ignoreUndefinedProperties:true,localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});
   await new Promise(res=>{const off=U.onAuthStateChanged(auth,u=>{if(u){off();uncover();res();}else loginForm();});});
   F.onSnapshot(F.doc(store,'settings/nilam'),s=>{const n=s.exists()?String(s.data().name||'').trim():'';childName=n.split(/\s+/)[0]||'';paintName();},()=>{});
